@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SecretBox — Pesan Anonim</title>
+<style>
+:root{--bg:#0b1020;--panel:#151d33;--panel2:#1c2742;--text:#f4f6ff;--muted:#aab4cf;--accent:#8b7cff;--line:#2d3958;--danger:#ff7272}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0,#22234b 0,transparent 35%),var(--bg);color:var(--text);font:16px system-ui,Segoe UI,sans-serif;min-height:100vh}
+main{max-width:760px;margin:40px auto;padding:18px}.brand{font-size:26px;font-weight:800;letter-spacing:-.8px}.brand span{color:#a99fff}
+.sub{color:var(--muted);margin:5px 0 24px}.card{background:rgba(21,29,51,.96);border:1px solid var(--line);border-radius:20px;padding:22px;margin:16px 0;box-shadow:0 14px 45px #0003}
+h2{font-size:19px;margin:0 0 15px}label{display:block;color:var(--muted);font-size:13px;margin:13px 0 6px}
+input,textarea{width:100%;background:#0d1529;border:1px solid var(--line);border-radius:11px;padding:13px;color:var(--text);font:inherit;outline:none}
+textarea{min-height:115px;resize:vertical}input:focus,textarea:focus{border-color:var(--accent)}
+button{border:0;border-radius:11px;padding:12px 16px;background:var(--accent);color:white;font-weight:700;font-size:15px;cursor:pointer;margin-top:14px}
+button.secondary{background:var(--panel2);border:1px solid var(--line)}button.danger{background:#702d42}button:disabled{opacity:.5;cursor:not-allowed}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button{margin:0}.tabs .active{background:#5145b8}
+.notice{color:var(--muted);font-size:13px;line-height:1.5}.status{margin-top:12px;font-size:14px;color:#b8f2cf;white-space:pre-wrap}.error{color:#ffaaaa}
+.msg{background:#0d1529;border:1px solid var(--line);border-radius:13px;padding:14px;margin:10px 0}.msg p{white-space:pre-wrap;margin:7px 0}.msg small{color:var(--muted)}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.hidden{display:none!important}.linkbox{background:#0d1529;border:1px dashed #6973a5;padding:12px;border-radius:10px;overflow-wrap:anywhere}
+footer{color:#7f8aa8;font-size:12px;text-align:center;margin:28px 0}
+</style>
+</head>
+<body><main>
+<div class="brand">Secret<span>Box</span></div>
+<p class="sub">Kotak pesan anonim. Kirim pesan tanpa aplikasi tambahan.</p>
+<div class="card">
+ <div class="tabs">
+  <button class="active" data-tab="create">Buat kotak</button>
+  <button class="secondary" data-tab="send">Kirim pesan</button>
+  <button class="secondary" data-tab="inbox">Buka kotak masuk</button>
+ </div>
+</div>
+<section id="create" class="card">
+ <h2>Buat kotak pesan</h2>
+ <p class="notice">Penerima membuat kotaknya sendiri, lalu membagikan link dan kata sandi akses kepada orang yang dipercaya. Simpan kata sandi dengan aman.</p>
+ <label>Nama penerima (boleh nama panggilan)</label><input id="owner" maxlength="40" placeholder="Contoh: Andi">
+ <label>Nama link (huruf kecil, angka, atau tanda -)</label><input id="slug" maxlength="30" placeholder="contoh: andi-123">
+ <label>Kata sandi penerima</label><input id="newpass" type="password" minlength="8" placeholder="Minimal 8 karakter">
+ <button id="createBtn">Buat kotak</button><div id="createStatus" class="status"></div>
+ <div id="created" class="hidden"><label>Link untuk pengirim</label><div class="linkbox" id="sendLink"></div><button class="secondary" id="copyLink">Salin link</button>
+ <label>Kata sandi penerima (bagikan secara terpisah)</label><div class="linkbox" id="passShown"></div></div>
+</section>
+<section id="send" class="card hidden">
+ <h2>Kirim pesan anonim</h2>
+ <label>Link ID / nama kotak penerima</label><input id="sendSlug" placeholder="contoh: andi-123">
+ <label>Pesan</label><textarea id="message" maxlength="1000" placeholder="Tulis pesan..."></textarea>
+ <button id="sendBtn">Kirim pesan</button><div id="sendStatus" class="status"></div>
+ <p class="notice">Jangan kirim ancaman, data pribadi, atau pesan yang merugikan orang lain. Hindari membagikan informasi sensitif.</p>
+</section>
+<section id="inbox" class="card hidden">
+ <h2>Kotak masuk penerima</h2>
+ <label>Link ID / nama kotak</label><input id="inboxSlug" placeholder="contoh: andi-123">
+ <label>Kata sandi</label><input id="inboxPass" type="password" placeholder="Kata sandi penerima">
+ <button id="openInbox">Buka pesan</button><div id="inboxStatus" class="status"></div>
+ <div id="messages"></div>
+</section>
+<footer>SecretBox • Versi awal. Pesan anonim dapat disalahgunakan; gunakan fitur laporan/moderasi dan bagikan akses dengan hati-hati.</footer>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const CONFIG={
+  SUPABASE_URL:"https://inykpilnlsmivxvatfnc.supabase.co",
+  SUPABASE_ANON_KEY:"sb_publishable_iGh8SEHJYkjjl3gWDWgRrg_8fN94otf"
+};let db=null, currentSlug="", currentPass="";
+const $=id=>document.getElementById(id);
+function status(id,msg,error=false){$(id).textContent=msg;$(id).className="status"+(error?" error":"")}
+function ready(){if(!CONFIG.SUPABASE_URL.startsWith("https://")||CONFIG.SUPABASE_ANON_KEY.startsWith("ISI_"))throw Error("Konfigurasi Supabase belum diisi. Ikuti README.");db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY)}
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>{x.classList.toggle("active",x===b);x.classList.toggle("secondary",x!==b)});["create","send","inbox"].forEach(t=>$(t).classList.toggle("hidden",t!==b.dataset.tab))});
+$("createBtn").onclick=async()=>{
+ try{ready();const owner=$("owner").value.trim(),slug=$("slug").value.trim().toLowerCase(),pass=$("newpass").value;
+ if(!owner||! /^[a-z0-9-]{3,30}$/.test(slug)||pass.length<8)throw Error("Isi nama, link ID 3–30 karakter (huruf kecil/angka/-), dan kata sandi minimal 8 karakter.");
+ const {data,error}=await db.rpc("create_secretbox",{p_slug:slug,p_owner:owner,p_password:pass});if(error)throw error;
+ const url=location.href.split("?")[0]+"?to="+encodeURIComponent(slug);
+ $("sendLink").textContent=url;$("passShown").textContent=pass;$("created").classList.remove("hidden");status("createStatus","Kotak berhasil dibuat. Simpan link dan kata sandi.");$("newpass").value="";
+ }catch(e){status("createStatus",e.message||"Gagal membuat kotak.",true)}
+};
+$("copyLink").onclick=async()=>{try{await navigator.clipboard.writeText($("sendLink").textContent);status("createStatus","Link berhasil disalin.")}catch{status("createStatus","Salin link secara manual.")}};
+$("sendBtn").onclick=async()=>{
+ try{ready();const slug=$("sendSlug").value.trim().toLowerCase(),body=$("message").value.trim();if(!slug||!body)throw Error("Masukkan ID kotak dan pesan.");
+ const {data,error}=await db.rpc("send_secret_message",{p_slug:slug,p_body:body});if(error)throw error;
+ $("message").value="";status("sendStatus","Pesan berhasil dikirim.");
+ }catch(e){status("sendStatus",e.message||"Pesan gagal dikirim.",true)}
+};
+$("openInbox").onclick=async()=>{
+ try{ready();const slug=$("inboxSlug").value.trim().toLowerCase(),pass=$("inboxPass").value;if(!slug||!pass)throw Error("Masukkan ID kotak dan kata sandi.");
+ const {data,error}=await db.rpc("read_secret_messages",{p_slug:slug,p_password:pass});if(error)throw error;
+ currentSlug=slug;currentPass=pass;const host=$("messages");host.innerHTML="";
+ if(!data||!data.length){host.innerHTML='<p class="notice">Belum ada pesan masuk.</p>'}
+ else data.forEach(m=>{const el=document.createElement("div");el.className="msg";const p=document.createElement("p");p.textContent=m.body;const small=document.createElement("small");small.textContent=new Date(m.created_at).toLocaleString("id-ID");const del=document.createElement("button");del.className="danger";del.textContent="Hapus";del.onclick=()=>deleteMessage(m.id,el);el.append(p,small,del);host.append(el)});
+ status("inboxStatus",`${(data||[]).length} pesan ditemukan.`);
+ }catch(e){$("messages").innerHTML="";status("inboxStatus",e.message||"Tidak dapat membuka kotak.",true)}
+};
+async function deleteMessage(id,el){try{const {error}=await db.rpc("delete_secret_message",{p_slug:currentSlug,p_password:currentPass,p_message_id:id});if(error)throw error;el.remove();status("inboxStatus","Pesan dihapus.")}catch(e){status("inboxStatus",e.message||"Gagal menghapus pesan.",true)}}
+const params=new URLSearchParams(location.search);if(params.get("to")){$("sendSlug").value=params.get("to");document.querySelector('[data-tab="send"]').click()}
+</script></body></html>
