@@ -59,6 +59,17 @@
     .badge-anon { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; }
     .badge-menfess { background: rgba(236, 72, 153, 0.2); color: #f9a8d4; }
     .badge-admin { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .member-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .member-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 999px; font-size: 0.83rem; font-weight: 600;
+      background: #0f172a; border: 1px solid var(--border); color: #e2e8f0;
+      cursor: pointer; transition: 0.2s;
+    }
+    .member-chip:hover { border-color: var(--primary); background: rgba(139, 92, 246, 0.15); }
+    .member-chip.selected { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .member-chip .del-member { color: var(--danger); font-weight: 800; margin-left: 4px; padding: 0 4px; }
+    .member-chip.selected .del-member { color: #fecaca; }
     .msg-item { background: #0f172a; border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
     .msg-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.8rem; color: var(--muted); flex-wrap: wrap; gap: 6px; }
     .msg-body { font-size: 1.02rem; white-space: pre-wrap; margin-bottom: 12px; }
@@ -181,7 +192,7 @@
     </div>
   </section>
 
-  <!-- MODE KELAS PRIVAT (TJKT 1 + ADMIN) -->
+  <!-- MODE KELAS PRIVAT (TJKT 1 + ADMIN + DAFTAR ANGGOTA) -->
   <section id="tab-kelas" class="section">
     <div class="card" id="kelas-join-card">
       <h2>Ruang Privat Kelas TJKT 1</h2>
@@ -198,10 +209,11 @@
         <label>Kode Akses Privat Kelas</label>
         <input type="password" id="kelas-pass" placeholder="Masukkan kode sandi kelas" />
       </div>
-      <button class="btn btn-primary" onclick="joinClass()">Masuk Ruang Kelas</button>
+      <button class="btn btn-primary" id="btn-join-kelas" onclick="joinClass()">Masuk Ruang Kelas</button>
     </div>
 
     <div id="kelas-room-card" style="display:none;">
+      <!-- Header Kelas & Daftar Anggota -->
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
           <div>
@@ -217,6 +229,19 @@
           </div>
         </div>
 
+        <!-- Daftar Anggota Kelas -->
+        <div style="border-top: 1px solid var(--border); padding-top: 12px; margin-top: 8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label style="margin:0;">Daftar Anggota TJKT 1 (<span id="kelas-member-count">0</span>)</label>
+            <button class="btn btn-outline btn-sm" onclick="loadClassMembers()">Refresh Anggota</button>
+          </div>
+          <p class="sub" style="font-size:0.8rem; margin-bottom:8px;">Klik nama teman di bawah untuk memilihnya sebagai tujuan pesan/menfess.</p>
+          <div id="kelas-members-list" class="member-list"></div>
+        </div>
+      </div>
+
+      <!-- Form Kirim Pesan / Menfess Kelas -->
+      <div class="card">
         <div class="form-group">
           <label>Jenis Pesan</label>
           <select id="kelas-msg-type" onchange="toggleKelasTarget()">
@@ -226,8 +251,8 @@
         </div>
 
         <div class="form-group">
-          <label>Tujuan (Nama Teman atau "Semua Anggota")</label>
-          <input type="text" id="kelas-target" value="Semua Anggota" placeholder="Ketik nama teman tujuan" />
+          <label>Tujuan (Pilih dari daftar anggota di atas atau ketik manual)</label>
+          <input type="text" id="kelas-target" value="Semua Anggota" placeholder="Ketik nama teman tujuan" oninput="highlightSelectedMember()" />
         </div>
 
         <div class="form-group">
@@ -243,6 +268,7 @@
         <button class="btn btn-primary" onclick="sendClassMessage()">Kirim ke Kelas</button>
       </div>
 
+      <!-- Papan Menfess & Pesan Masuk Kelas -->
       <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
           <h3 style="margin:0;">Papan Menfess & Pesan Kelas</h3>
@@ -269,7 +295,7 @@
   const SUPABASE_ANON_KEY = 'sb_publishable_iGh8SEHJYkjjl3gWDWgRrg_8fN94otf';
   const CLASS_NAME = 'TJKT 1';
   const CLASS_SECRET_PASS = '2609';
-  const CLASS_ADMIN_PASS = '2609ADMIN'; // Sandi khusus ketua/admin kelas untuk menghapus pesan
+  const CLASS_ADMIN_PASS = '2609ADMIN';
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -495,10 +521,11 @@
     document.getElementById('inbox-list-card').style.display = 'none';
   }
 
-  // --- 4. MODE KELAS PRIVAT (TJKT 1 — PASS: 2609, ADMIN: 2609ADMIN) ---
+  // --- 4. MODE KELAS PRIVAT (TJKT 1 + ADMIN + DAFTAR ANGGOTA) ---
   let activeClass = null;
+  let classMembersCache = [];
 
-  function joinClass() {
+  async function joinClass() {
     const user = document.getElementById('kelas-user').value.trim();
     const pass = document.getElementById('kelas-pass').value.trim();
 
@@ -506,6 +533,19 @@
     if (pass !== CLASS_SECRET_PASS && pass !== CLASS_ADMIN_PASS) {
       return showToast('Kode akses kelas salah! Minta kode yang benar ke teman sekelas.', true);
     }
+
+    const btn = document.getElementById('btn-join-kelas');
+    btn.disabled = true; btn.textContent = 'Memasuki kelas...';
+
+    // Daftarkan anggota ke database Supabase jika belum terdaftar
+    try {
+      await db.from('sb_class_members').upsert(
+        [{ class_code: CLASS_NAME, member_name: user }],
+        { onConflict: 'class_code,member_name', ignoreDuplicates: true }
+      );
+    } catch (e) {}
+
+    btn.disabled = false; btn.textContent = 'Masuk Ruang Kelas';
 
     const isAdmin = (pass === CLASS_ADMIN_PASS);
     activeClass = { user, code: CLASS_NAME, isAdmin };
@@ -515,15 +555,84 @@
     document.getElementById('kelas-room-title').textContent = `Ruang Kelas: ${CLASS_NAME}`;
     document.getElementById('kelas-member-label').textContent = `Masuk sebagai: ${user}`;
     document.getElementById('kelas-pass').value = '';
+
     updateAdminUI();
-    loadClassMessages();
+    await loadClassMembers();
+    await loadClassMessages();
     showToast(isAdmin ? `Masuk sebagai Admin Kelas ${CLASS_NAME}!` : `Selamat datang di ruang privat ${CLASS_NAME}!`);
+  }
+
+  async function loadClassMembers() {
+    const listEl = document.getElementById('kelas-members-list');
+    const countEl = document.getElementById('kelas-member-count');
+    listEl.innerHTML = '<span style="font-size:0.82rem; color:var(--muted);">Memuat daftar anggota...</span>';
+
+    const { data, error } = await db.from('sb_class_members')
+      .select('*')
+      .eq('class_code', CLASS_NAME)
+      .order('member_name', { ascending: true });
+
+    if (error || !data) {
+      listEl.innerHTML = '<span style="font-size:0.82rem; color:var(--danger);">Gagal memuat daftar anggota. Pastikan tabel sb_class_members sudah dibuat di Supabase.</span>';
+      return;
+    }
+
+    classMembersCache = data;
+    countEl.textContent = data.length;
+    renderMemberChips();
+  }
+
+  function renderMemberChips() {
+    const listEl = document.getElementById('kelas-members-list');
+    const currentTarget = document.getElementById('kelas-target').value.trim().toLowerCase();
+
+    const allChip = `
+      <div class="member-chip ${currentTarget === 'semua anggota' ? 'selected' : ''}" onclick="selectClassTarget('Semua Anggota')">
+        📢 Semua Anggota
+      </div>
+    `;
+
+    const memberChips = classMembersCache.map(m => {
+      const isSelected = currentTarget === m.member_name.toLowerCase();
+      const safeName = m.member_name.replace(/'/g, "\'").replace(/</g, "&lt;");
+      return `
+        <div class="member-chip ${isSelected ? 'selected' : ''}" onclick="selectClassTarget('${safeName}')">
+          <span>👤 ${m.member_name.replace(/</g, "&lt;")}</span>
+          ${activeClass && activeClass.isAdmin ? `<span class="del-member" title="Hapus anggota" onclick="event.stopPropagation(); removeClassMember('${m.id}', '${safeName}')">✕</span>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    listEl.innerHTML = allChip + memberChips;
+  }
+
+  function selectClassTarget(name) {
+    document.getElementById('kelas-target').value = name;
+    if (name === 'Semua Anggota') {
+      document.getElementById('kelas-msg-type').value = 'menfess';
+    }
+    renderMemberChips();
+  }
+
+  function highlightSelectedMember() {
+    renderMemberChips();
+  }
+
+  async function removeClassMember(memberId, memberName) {
+    if (!activeClass || !activeClass.isAdmin) return;
+    if (!confirm(`Hapus ${memberName} dari daftar anggota TJKT 1?`)) return;
+
+    const { error } = await db.from('sb_class_members').delete().eq('id', memberId);
+    if (error) return showToast('Gagal menghapus anggota.', true);
+    await loadClassMembers();
+    showToast(`${memberName} dihapus dari daftar kelas.`);
   }
 
   function promptAdminMode() {
     if (activeClass.isAdmin) {
       activeClass.isAdmin = false;
       updateAdminUI();
+      renderMemberChips();
       loadClassMessages();
       return showToast('Mode Admin dinonaktifkan.');
     }
@@ -531,8 +640,9 @@
     if (inputPass === CLASS_ADMIN_PASS) {
       activeClass.isAdmin = true;
       updateAdminUI();
+      renderMemberChips();
       loadClassMessages();
-      showToast('Mode Admin Kelas aktif! Kamu bisa menghapus menfess.');
+      showToast('Mode Admin Kelas aktif!');
     } else if (inputPass !== null) {
       showToast('Sandi Admin salah!', true);
     }
@@ -559,6 +669,7 @@
   function toggleKelasTarget() {
     const type = document.getElementById('kelas-msg-type').value;
     document.getElementById('kelas-target').value = type === 'menfess' ? 'Semua Anggota' : '';
+    renderMemberChips();
   }
 
   async function sendClassMessage() {
@@ -568,6 +679,9 @@
     const songUrl = document.getElementById('kelas-song-url').value.trim();
 
     if (!message) return showToast('Tulis pesan terlebih dahulu!', true);
+    if (type === 'personal' && (!target || target.toLowerCase() === 'semua anggota')) {
+      return showToast('Pilih satu nama teman dari daftar anggota di atas untuk pesan personal!', true);
+    }
     if (containsBadWord(message)) return showToast('Pesan ditolak filter keamanan.', true);
 
     const { error } = await db.from('sb_class_messages').insert([{
@@ -599,7 +713,7 @@
 
     if (error || !msgs) return container.innerHTML = '<p class="sub">Gagal memuat data.</p>';
 
-    const visible = msgs.filter(m => m.type === 'menfess' || m.target_name.toLowerCase() === activeClass.user.toLowerCase());
+    const visible = msgs.filter(m => m.type === 'menfess' || m.target_name.toLowerCase() === activeClass.user.toLowerCase() || activeClass.isAdmin);
 
     if (!visible.length) return container.innerHTML = '<p class="sub">Belum ada menfess atau pesan masuk di kelas ini.</p>';
 
@@ -607,7 +721,7 @@
       <div class="msg-item">
         <div class="msg-header">
           <span class="badge ${m.type === 'menfess' ? 'badge-menfess' : 'badge-anon'}">
-            ${m.type === 'menfess' ? 'Menfess • Untuk: ' + m.target_name : 'Anonim Personal'}
+            ${m.type === 'menfess' ? 'Menfess • Untuk: ' + m.target_name : 'Anonim Personal • Untuk: ' + m.target_name}
           </span>
           <span>${new Date(m.created_at).toLocaleString('id-ID')}</span>
         </div>
