@@ -95,6 +95,7 @@ body.gate #nav,body.gate section:not(#gate){display:none!important}
 <div id="kApp" class="hidden">
  <p class="notice">Masuk sebagai <b id="kMe"></b> · <b id="kUnread">0</b> belum dibaca</p>
  <label class="remember"><input type="checkbox" id="kNotif">Notifikasi (juga saat web ditutup)</label>
+ <p class="notice" id="kInfo"></p>
  <label>Cari anggota</label><input id="kSearch" placeholder="Ketik nama">
  <div id="kMembers"></div>
  <label>Jenis</label><select id="kKind"><option value="anon">Anonim (hanya penerima)</option><option value="menfess">Menfess (dibaca sekelas, tanpa nama pengirim)</option></select>
@@ -271,6 +272,17 @@ async function start(){
  show("gAuth",false);show("gMode",true);status("gStatus","");await loadClass(data.session.user.id);
 }
 async function setPush(on){
+ const info=t=>$("kInfo").textContent=t;
+ try{
+ if(on){
+  if(!("serviceWorker" in navigator)||!window.PushManager||!window.Notification)throw Error("browser ini tidak mendukung Web Push");
+  info("Izin: "+Notification.permission+". Mendaftarkan...");
+  if(Notification.permission!=="granted")throw Error("izin notifikasi: "+Notification.permission);
+ }
+ await doPush(on);info(on?"Perangkat ini sudah terdaftar.":"");
+ }catch(e){info("Gagal: "+e.name+" - "+e.message);throw e}
+}
+async function doPush(on){
  const reg=await navigator.serviceWorker.register("sw.js");await navigator.serviceWorker.ready;
  let sub=await reg.pushManager.getSubscription();
  if(!on){await sub?.unsubscribe();pushOn=false;return}
@@ -341,7 +353,7 @@ $("kLogin").onclick=()=>auth(false);$("kReg").onclick=()=>auth(true);
 $("kSend").onclick=()=>send($("kKind").value==="menfess"&&$("kTo").value==="all");
 $("kKind").onchange=()=>$("kToBox").classList.toggle("hidden",$("kKind").value!=="menfess");$("kAll").onclick=()=>send(true);$("kSearch").oninput=drawMembers;
 $("kFile").onchange=()=>{const f=$("kFile").files[0];$("kPrev").classList.toggle("hidden",!f);if(f)$("kPrev").src=URL.createObjectURL(f)};
-$("kNotif").onchange=async e=>{let on=e.target.checked;if(on)on=!!window.Notification&&await Notification.requestPermission()==="granted";e.target.checked=pref(on)&&on;try{await setPush(on)}catch(x){fail(x,"Notifikasi latar belakang gagal diaktifkan di perangkat ini.")}};
+$("kNotif").onchange=async e=>{let on=e.target.checked;if(on)on=!!window.Notification&&await Notification.requestPermission()==="granted";e.target.checked=pref(on)&&on;if(!on){$("kInfo").textContent="Izin: "+(window.Notification?Notification.permission:"browser tidak mendukung")}try{if(on||window.Notification?.permission==="granted")await setPush(on)}catch(x){fail(x,"Notifikasi latar belakang gagal diaktifkan di perangkat ini.")}};
 $("kOut").onclick=async()=>{clearInterval(timer);await setPush(false).catch(()=>{});await c.auth.signOut({scope:"local"});location.reload()};
 start().catch(e=>fail(e,"Gagal membuka sesi kelas."));
 })();
