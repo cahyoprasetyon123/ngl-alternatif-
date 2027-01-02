@@ -94,7 +94,7 @@ body.gate #nav,body.gate section:not(#gate){display:none!important}
  <button id="kJoinBtn">Gabung kelas</button></div>
 <div id="kApp" class="hidden">
  <p class="notice">Masuk sebagai <b id="kMe"></b> · <b id="kUnread">0</b> belum dibaca</p>
- <label class="remember"><input type="checkbox" id="kNotif">Notifikasi (saat web terbuka)</label>
+ <label class="remember"><input type="checkbox" id="kNotif">Notifikasi (juga saat web ditutup)</label>
  <label>Cari anggota</label><input id="kSearch" placeholder="Ketik nama">
  <div id="kMembers"></div>
  <label>Jenis</label><select id="kKind"><option value="anon">Anonim (hanya penerima)</option><option value="menfess">Menfess (dibaca sekelas, tanpa nama pengirim)</option></select>
@@ -132,7 +132,12 @@ function withSong(text,id){
 }
 function addSong(box,text){
  const url=String(text).match(/^Lagu: (https:\/\/\S+)$/m);if(!url)return;
- const a=document.createElement("a");a.href=url[1];a.target="_blank";a.rel="noopener noreferrer";a.textContent="▶ Buka lagu";a.style.cssText="display:block;color:#a99fff;margin:6px 0";box.append(a);
+ const a=document.createElement("a");a.href=url[1];a.target="_blank";a.rel="noopener noreferrer";a.textContent="▶ Buka lagu";a.style.cssText="display:block;color:#a99fff;margin:6px 0";
+ const y=url[1].match(/^https:\/\/(?:(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/)|youtu\.be\/)([\w-]{11})/),p=url[1].match(/^https:\/\/open\.spotify\.com\/(?:intl-[a-z]+\/)?(track|album|playlist)\/(\w+)/);
+ const src=y?"https://www.youtube.com/embed/"+y[1]:p?"https://open.spotify.com/embed/"+p[1]+"/"+p[2]:"";
+ if(!src)return box.append(a);
+ const b=document.createElement("button");b.className="secondary";b.textContent="▶ Putar lagu";
+ b.onclick=()=>{const f=document.createElement("iframe");f.src=src;f.allow="autoplay; encrypted-media";f.style.cssText="display:block;width:100%;border:0;border-radius:12px;margin:8px 0;height:"+(y?"220px":"152px");b.replaceWith(f)};box.append(b);
 }
 function ready(){if(!CONFIG.SUPABASE_URL.startsWith("https://")||CONFIG.SUPABASE_ANON_KEY.startsWith("ISI_"))throw Error("Konfigurasi Supabase belum diisi. Ikuti README.");if(!db)db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY)}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>{x.classList.toggle("active",x===b);x.classList.toggle("secondary",x!==b)});["create","send","inbox","kelas"].forEach(t=>$(t).classList.toggle("hidden",t!==b.dataset.tab))});
@@ -245,7 +250,7 @@ if(saved){
 </script>
 <script>
 (()=>{
-let c,me,members=[],pick=null,seen=null,timer,busy=false;
+let pushOn=false,c,me,members=[],pick=null,seen=null,timer,busy=false;
 const client=()=>c||(c=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY,{auth:{storageKey:"sb-kelas"}}));
 const ok=r=>{if(r.error)throw r.error;return r.data};
 const fail=(e,t)=>status(me?"kStatus":"gStatus",pesanError(e,t),true);
@@ -265,11 +270,18 @@ async function start(){
  const {data}=await client().auth.getSession();if(!data.session)return;
  show("gAuth",false);show("gMode",true);status("gStatus","");await loadClass(data.session.user.id);
 }
+async function setPush(on){
+ const reg=await navigator.serviceWorker.register("sw.js");await navigator.serviceWorker.ready;
+ let sub=await reg.pushManager.getSubscription();
+ if(!on){await sub?.unsubscribe();pushOn=false;return}
+ sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:"BFaKTiQXYTfslJYrGiHwwpA2miSfD3rYtJywpRs60M4iKOcWwhNhxnq7wVQd_4ptf-tpSRWFPzIDrMTyEnSOJV8"});
+ ok(await c.rpc("save_push",{p_sub:sub.toJSON()}));pushOn=true;
+}
 async function loadClass(uid){
  members=ok(await c.from("profiles").select("*").order("name"));me=members.find(m=>m.id===uid);
  show("kJoin",!me);show("kApp",!!me);if(!me)return;
  $("kMe").textContent=me.name+" (@"+me.username+")";
- $("kNotif").checked=pref()&&window.Notification?.permission==="granted";status("kStatus","");seen=null;drawMembers();await load();
+ $("kNotif").checked=pref()&&window.Notification?.permission==="granted";status("kStatus","");if($("kNotif").checked)setPush(true).catch(e=>fail(e,"Notifikasi latar belakang belum aktif."));seen=null;drawMembers();await load();
  clearInterval(timer);timer=setInterval(load,8000);
 }
 const mode=reg=>{show("kReg",reg);show("kLogin",!reg);$("tReg").classList.toggle("secondary",!reg);$("tLog").classList.toggle("secondary",reg);
@@ -296,7 +308,7 @@ async function load(){
  const read=new Set(ok(await c.from("reads").select("message_id").in("message_id",msgs.map(m=>m.id))).map(r=>r.message_id));
  const unread=msgs.filter(m=>(m.to_id===me.id||!m.to_id)&&!read.has(m.id));
  $("kUnread").textContent=unread.length;document.title=(unread.length?"("+unread.length+") ":"")+"SecretBox";
- if(seen&&$("kNotif").checked&&unread.some(m=>!seen.has(m.id))){try{new Notification("SecretBox",{body:"Ada pesan baru"})}catch{}}
+ if(!pushOn&&seen&&$("kNotif").checked&&unread.some(m=>!seen.has(m.id))){try{new Notification("SecretBox",{body:"Ada pesan baru"})}catch{}}
  const first=!seen;seen=seen||new Set();const added=msgs.filter(m=>!seen.has(m.id));msgs.forEach(m=>seen.add(m.id));
  if(first)$("kList").replaceChildren();
  for(const m of first?added:added.reverse()){
@@ -329,8 +341,8 @@ $("kLogin").onclick=()=>auth(false);$("kReg").onclick=()=>auth(true);
 $("kSend").onclick=()=>send($("kKind").value==="menfess"&&$("kTo").value==="all");
 $("kKind").onchange=()=>$("kToBox").classList.toggle("hidden",$("kKind").value!=="menfess");$("kAll").onclick=()=>send(true);$("kSearch").oninput=drawMembers;
 $("kFile").onchange=()=>{const f=$("kFile").files[0];$("kPrev").classList.toggle("hidden",!f);if(f)$("kPrev").src=URL.createObjectURL(f)};
-$("kNotif").onchange=async e=>{let on=e.target.checked;if(on)on=!!window.Notification&&await Notification.requestPermission()==="granted";e.target.checked=pref(on)&&on};
-$("kOut").onclick=async()=>{clearInterval(timer);await c.auth.signOut({scope:"local"});location.reload()};
+$("kNotif").onchange=async e=>{let on=e.target.checked;if(on)on=!!window.Notification&&await Notification.requestPermission()==="granted";e.target.checked=pref(on)&&on;try{await setPush(on)}catch(x){fail(x,"Notifikasi latar belakang gagal diaktifkan di perangkat ini.")}};
+$("kOut").onclick=async()=>{clearInterval(timer);await setPush(false).catch(()=>{});await c.auth.signOut({scope:"local"});location.reload()};
 start().catch(e=>fail(e,"Gagal membuka sesi kelas."));
 })();
 </script></body></html>
