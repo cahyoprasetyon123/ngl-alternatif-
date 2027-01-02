@@ -57,18 +57,19 @@ body.gate #nav,body.gate section:not(#gate){display:none!important}
 </section>
 <section id="create" class="card">
  <h2>Buat kotak pesan</h2>
- <p class="notice">Penerima membuat kotaknya sendiri, lalu membagikan link dan kata sandi akses kepada orang yang dipercaya. Simpan kata sandi dengan aman.</p>
+ <p class="notice">Penerima membuat kotaknya sendiri, lalu membagikan <b>link saja</b> ke pengirim. Kata sandi hanya untuk Anda membaca pesan, jangan dibagikan.</p>
  <label>Nama penerima (boleh nama panggilan)</label><input id="owner" maxlength="40" placeholder="Contoh: Andi">
  <label>Nama link (huruf kecil, angka, atau tanda -)</label><input id="slug" maxlength="30" placeholder="contoh: andi-123">
  <label>Kata sandi penerima</label><input id="newpass" type="password" minlength="8" placeholder="Minimal 8 karakter">
  <button id="createBtn">Buat kotak</button><div id="createStatus" class="status"></div>
  <div id="created" class="hidden"><label>Link untuk pengirim</label><div class="linkbox" id="sendLink"></div><button class="secondary" id="copyLink">Salin link</button>
- <label>Kata sandi penerima (bagikan secara terpisah)</label><div class="linkbox" id="passShown"></div></div>
+ <label>Kata sandi Anda (jangan dibagikan)</label><div class="linkbox" id="passShown"></div></div>
 </section>
 <section id="send" class="card hidden">
  <h2>Kirim pesan anonim</h2>
  <label>Link ID / nama kotak penerima</label><input id="sendSlug" placeholder="contoh: andi-123">
  <label>Pesan</label><textarea id="message" maxlength="1000" placeholder="Tulis pesan..."></textarea>
+ <label>Link lagu (boleh kosong)</label><input id="pLink" type="url" placeholder="https://open.spotify.com/...">
  <button id="sendBtn">Kirim pesan</button><div id="sendStatus" class="status"></div>
  <p class="notice">Jangan kirim ancaman, data pribadi, atau pesan yang merugikan orang lain. Hindari membagikan informasi sensitif.</p>
 </section>
@@ -98,7 +99,8 @@ body.gate #nav,body.gate section:not(#gate){display:none!important}
  <div id="kMembers"></div>
  <label>Jenis</label><select id="kKind"><option value="anon">Anonim (hanya penerima)</option><option value="menfess">Menfess (dibaca sekelas, tanpa nama pengirim)</option></select>
  <label>Pesan</label><textarea id="kBody" maxlength="1000"></textarea>
- <label>Musik MP3/WAV/OGG, maks 3 MB</label><input id="kFile" type="file" accept=".mp3,.wav,.ogg"><audio id="kPrev" controls class="hidden"></audio>
+ <label>Link lagu Spotify/YouTube (boleh kosong)</label><input id="kLink" type="url" placeholder="https://...">
+ <label>Atau file musik MP3/WAV/OGG, maks 3 MB</label><input id="kFile" type="file" accept=".mp3,.wav,.ogg"><audio id="kPrev" controls class="hidden"></audio>
  <button id="kSend">Kirim</button> <button id="kAll" class="secondary">Kirim ke Semua</button> <button id="kOut" class="secondary">Keluar</button>
  <h2 style="margin-top:22px">Pesan masuk &amp; Menfess</h2><div id="kList"></div>
 </div>
@@ -121,6 +123,16 @@ function pesanError(e,cadangan){
  if(/\b(kata|sandi|kotak|pesan|isi|masukkan|tidak|sudah|salah|konfigurasi)\b/i.test(m))return m;
  return cadangan;
 }
+function withSong(text,id){
+ const link=$(id).value.trim();if(!link)return text;
+ const all=(text?text+"\n":"")+"Lagu: "+link;
+ if(!/^https:\/\/\S+$/.test(link)||all.length>1000){status(id==="kLink"?"kStatus":"sendStatus","Link harus diawali https:// dan total pesan maksimal 1000 karakter.",true);throw Error("Link lagu tidak sesuai, periksa lagi.")}
+ return all;
+}
+function addSong(box,text){
+ const url=String(text).match(/^Lagu: (https:\/\/\S+)$/m);if(!url)return;
+ const a=document.createElement("a");a.href=url[1];a.target="_blank";a.rel="noopener noreferrer";a.textContent="▶ Buka lagu";a.style.cssText="display:block;color:#a99fff;margin:6px 0";box.append(a);
+}
 function ready(){if(!CONFIG.SUPABASE_URL.startsWith("https://")||CONFIG.SUPABASE_ANON_KEY.startsWith("ISI_"))throw Error("Konfigurasi Supabase belum diisi. Ikuti README.");if(!db)db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY)}
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>{x.classList.toggle("active",x===b);x.classList.toggle("secondary",x!==b)});["create","send","inbox","kelas"].forEach(t=>$(t).classList.toggle("hidden",t!==b.dataset.tab))});
 $("createBtn").onclick=async()=>{
@@ -128,14 +140,14 @@ $("createBtn").onclick=async()=>{
  if(!owner||! /^[a-z0-9-]{3,30}$/.test(slug)||pass.length<8)throw Error("Isi nama, link ID 3–30 karakter (huruf kecil/angka/-), dan kata sandi minimal 8 karakter.");
  const {data,error}=await db.rpc("create_secretbox",{p_slug:slug,p_owner:owner,p_password:pass});if(error)throw error;
  const url=location.href.split("?")[0]+"?to="+encodeURIComponent(slug);
- $("sendLink").textContent=url;$("passShown").textContent=pass;$("created").classList.remove("hidden");status("createStatus","Kotak berhasil dibuat. Simpan link dan kata sandi.");$("newpass").value="";
+ $("sendLink").textContent=url;$("passShown").textContent=pass;$("created").classList.remove("hidden");status("createStatus","Kotak berhasil dibuat. Bagikan link saja, simpan kata sandinya.");$("newpass").value="";
  }catch(e){status("createStatus",pesanError(e,"Gagal membuat kotak."),true)}
 };
 $("copyLink").onclick=async()=>{try{await navigator.clipboard.writeText($("sendLink").textContent);status("createStatus","Link berhasil disalin.")}catch{status("createStatus","Salin link secara manual.")}};
 $("sendBtn").onclick=async()=>{
- try{ready();const slug=$("sendSlug").value.trim().toLowerCase(),body=$("message").value.trim();if(!slug||!body)throw Error("Masukkan ID kotak dan pesan.");
+ try{ready();const slug=$("sendSlug").value.trim().toLowerCase(),body=withSong($("message").value.trim(),"pLink");if(!slug||!body)throw Error("Masukkan ID kotak dan pesan.");
  const {data,error}=await db.rpc("send_secret_message",{p_slug:slug,p_body:body});if(error)throw error;
- $("message").value="";status("sendStatus","Pesan berhasil dikirim.");
+ $("message").value=$("pLink").value="";status("sendStatus","Pesan berhasil dikirim.");
  }catch(e){status("sendStatus",pesanError(e,"Pesan gagal dikirim."),true)}
 };
 const SAVE_KEY="secretbox_login", SAVE_MS=30*24*60*60*1000, POLL_MS=4000;
@@ -155,7 +167,7 @@ function messageElement(m){
  const p=document.createElement("p");p.textContent=m.body;
  const small=document.createElement("small");small.textContent=new Date(m.created_at).toLocaleString("id-ID");
  const del=document.createElement("button");del.className="danger";del.textContent="Hapus";del.onclick=()=>deleteMessage(m.id,el);
- el.append(p,small,del);return el;
+ el.append(p,small,del);addSong(el,m.body);return el;
 }
 function renderMessages(data){
  const list=data.filter(m=>!deletedIds.has(String(m.id))).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
@@ -289,6 +301,7 @@ async function load(){
  for(const m of first?added:added.reverse()){
   const type=!m.to_id?"mass":m.kind,to=members.find(x=>x.id===m.to_id);
   const box=el("div","","msg "+type);box.append(el("small",{mass:"Pesan massal",anon:"Anonim",menfess:"Menfess"}[type]+" → "+(m.to_id?to?.name||"?":"Semua")+" · "+new Date(m.created_at).toLocaleString("id-ID")),el("p",m.body));
+  addSong(box,m.body);
   if(m.audio_path){const b=el("button","Putar musik","secondary");b.onclick=async()=>{try{const a=el("audio");a.controls=a.autoplay=true;a.src=ok(await c.storage.from("music").createSignedUrl(m.audio_path,3600)).signedUrl;b.replaceWith(a)}catch(e){fail(e,"Musik gagal diputar.")}};box.append(b)}
   if(unread.some(u=>u.id===m.id)){const b=el("button","Tandai dibaca");b.onclick=async()=>{try{ok(await c.from("reads").upsert({message_id:m.id}));b.remove();load()}catch(e){fail(e,"Gagal menandai.")}};box.append(b)}
   if(m.to_id===me.id){const b=el("button","Hapus","danger");b.onclick=async()=>{try{ok(await c.from("messages").delete().eq("id",m.id));box.remove()}catch(e){fail(e,"Gagal menghapus.")}};box.append(b)}
@@ -297,7 +310,8 @@ async function load(){
  }catch(e){fail(e,"Gagal memuat pesan.")}finally{busy=false}
 }
 async function send(all){
- const f=$("kFile").files[0],body=$("kBody").value.trim();
+ try{withSong($("kBody").value.trim(),"kLink")}catch{return}
+ const f=$("kFile").files[0],body=withSong($("kBody").value.trim(),"kLink");
  if(!all&&!pick)return status("kStatus","Pilih penerima dulu.",true);
  if(!body&&!f)return status("kStatus","Pesan masih kosong.",true);
  if(all&&!confirm("Kirim pesan ini ke SEMUA anggota kelas?"))return;
@@ -307,7 +321,7 @@ async function send(all){
   if(!type||f.size>3145728)throw Error("File musik tidak sesuai (MP3/WAV/OGG, maksimal 3 MB).");
   path=crypto.randomUUID()+"."+ext;ok(await c.storage.from("music").upload(path,f,{contentType:type}))}
  ok(await c.rpc("send_msg",{p_to:all?null:pick,p_kind:$("kKind").value,p_body:body,p_path:path}));
- $("kBody").value=$("kFile").value="";$("kPrev").classList.add("hidden");status("kStatus","Pesan terkirim.");load();
+ $("kBody").value=$("kFile").value=$("kLink").value="";$("kPrev").classList.add("hidden");status("kStatus","Pesan terkirim.");load();
  }catch(e){fail(e,"Gagal mengirim.")}finally{$("kSend").disabled=$("kAll").disabled=false}
 }
 $("kLogin").onclick=()=>auth(false);$("kReg").onclick=()=>auth(true);
