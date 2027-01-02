@@ -98,6 +98,7 @@ body.gate #nav,body.gate section:not(#gate){display:none!important}
  <label>Cari anggota</label><input id="kSearch" placeholder="Ketik nama">
  <div id="kMembers"></div>
  <label>Jenis</label><select id="kKind"><option value="anon">Anonim (hanya penerima)</option><option value="menfess">Menfess (dibaca sekelas, tanpa nama pengirim)</option></select>
+ <div id="kToBox" class="hidden"><label>Menfess untuk siapa?</label><select id="kTo"><option value="one">Personal (pilih satu orang di atas)</option><option value="all">Semua anggota kelas</option></select></div>
  <label>Pesan</label><textarea id="kBody" maxlength="1000"></textarea>
  <label>Link lagu Spotify/YouTube (boleh kosong)</label><input id="kLink" type="url" placeholder="https://...">
  <label>Atau file musik MP3/WAV/OGG, maks 3 MB</label><input id="kFile" type="file" accept=".mp3,.wav,.ogg"><audio id="kPrev" controls class="hidden"></audio>
@@ -325,7 +326,8 @@ async function send(all){
  }catch(e){fail(e,"Gagal mengirim.")}finally{$("kSend").disabled=$("kAll").disabled=false}
 }
 $("kLogin").onclick=()=>auth(false);$("kReg").onclick=()=>auth(true);
-$("kSend").onclick=()=>send(false);$("kAll").onclick=()=>send(true);$("kSearch").oninput=drawMembers;
+$("kSend").onclick=()=>send($("kKind").value==="menfess"&&$("kTo").value==="all");
+$("kKind").onchange=()=>$("kToBox").classList.toggle("hidden",$("kKind").value!=="menfess");$("kAll").onclick=()=>send(true);$("kSearch").oninput=drawMembers;
 $("kFile").onchange=()=>{const f=$("kFile").files[0];$("kPrev").classList.toggle("hidden",!f);if(f)$("kPrev").src=URL.createObjectURL(f)};
 $("kNotif").onchange=async e=>{let on=e.target.checked;if(on)on=!!window.Notification&&await Notification.requestPermission()==="granted";e.target.checked=pref(on)&&on};
 $("kOut").onclick=async()=>{clearInterval(timer);await c.auth.signOut({scope:"local"});location.reload()};
