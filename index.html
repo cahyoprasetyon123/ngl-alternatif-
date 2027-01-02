@@ -356,6 +356,17 @@
   // Perbarui daftar anggota otomatis
   setInterval(() => { if (activeClass && !document.hidden) loadClassMembers(); }, 10000);
 
+  // Cek pesan baru di kotak publik; muat ulang hanya jika berubah
+  let inboxSig = '';
+  setInterval(async () => {
+    if (!currentBox || document.hidden) return;
+    const { data } = await db.rpc('sb_inbox', { p_id: currentBox.id, p_pass: currentBox.pass });
+    if (!data) return;
+    const sig = currentBox.id + data.map(m => m.id).join();
+    if (inboxSig && sig !== inboxSig) loadMessages();
+    inboxSig = sig;
+  }, 6000);
+
   function saveClassSession() {
     if (activeClass) {
       localStorage.setItem('sb_class_session', JSON.stringify(activeClass));
@@ -586,7 +597,7 @@
     btn.disabled = true; btn.textContent = 'Mengirim...';
 
     try {
-      const { data: box, error: boxErr } = await db.from('sb_boxes').select('id, blocked').eq('id', targetId).single();
+      const { data: box, error: boxErr } = await db.rpc('sb_box_public', { p_id: targetId }).single();
       if (boxErr || !box) {
         btn.disabled = false; btn.textContent = 'Kirim Pesan Rahasia';
         return showToast('ID kotak tidak ditemukan!', true);
@@ -625,10 +636,10 @@
     const pass = document.getElementById('login-box-pass').value;
     if (!id || !pass) return showToast('Isi ID dan kata sandi!', true);
 
-    const { data, error } = await db.from('sb_boxes').select('*').eq('id', id).eq('pass', pass).single();
+    const { data, error } = await db.rpc('sb_box_login', { p_id: id, p_pass: pass }).single();
     if (error || !data) return showToast('ID kotak atau kata sandi salah!', true);
 
-    currentBox = data;
+    currentBox = { ...data, pass };
     localStorage.setItem('sb_inbox_session', JSON.stringify({ id, pass }));
     document.getElementById('inbox-login-card').style.display = 'none';
     document.getElementById('inbox-list-card').style.display = 'block';
@@ -641,7 +652,7 @@
     const container = document.getElementById('messages-container');
     container.innerHTML = '<p class="sub">Memuat pesan...</p>';
 
-    const { data: msgs, error } = await db.from('sb_messages').select('*').eq('box_id', currentBox.id).order('created_at', { ascending: false });
+    const { data: msgs, error } = await db.rpc('sb_inbox', { p_id: currentBox.id, p_pass: currentBox.pass });
     if (error) return container.innerHTML = '<p class="sub">Gagal memuat pesan.</p>';
     if (!msgs.length) return container.innerHTML = '<p class="sub">Belum ada pesan masuk.</p>';
 
@@ -663,14 +674,14 @@
   }
 
   async function deleteMsg(msgId) {
-    await db.from('sb_messages').delete().eq('id', msgId);
+    await db.rpc('sb_box_delete', { p_id: currentBox.id, p_pass: currentBox.pass, p_msg: String(msgId) });
     loadMessages();
     showToast('Pesan dihapus.');
   }
 
   async function blockSender(fp, msgId) {
     const updatedBlocked = [...(currentBox.blocked || []), fp];
-    await db.from('sb_boxes').update({ blocked: updatedBlocked }).eq('id', currentBox.id);
+    await db.rpc('sb_box_block', { p_id: currentBox.id, p_pass: currentBox.pass, p_fp: fp });
     currentBox.blocked = updatedBlocked;
     await deleteMsg(msgId);
     showToast('Pengirim diblokir.');
@@ -1099,9 +1110,9 @@
       const savedInbox = localStorage.getItem('sb_inbox_session');
       if (savedInbox) {
         const { id, pass } = JSON.parse(savedInbox);
-        const { data } = await db.from('sb_boxes').select('*').eq('id', id).eq('pass', pass).single();
+        const { data } = await db.rpc('sb_box_login', { p_id: id, p_pass: pass }).single();
         if (data) {
-          currentBox = data;
+          currentBox = { ...data, pass };
           document.getElementById('inbox-login-card').style.display = 'none';
           document.getElementById('inbox-list-card').style.display = 'block';
           document.getElementById('inbox-title').textContent = `Kotak Masuk: ${data.name}`;
