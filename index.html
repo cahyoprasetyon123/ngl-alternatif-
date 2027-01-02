@@ -54,6 +54,8 @@
     .btn-danger:hover { background: var(--danger); color: white; }
     .btn-admin { background: rgba(245, 158, 11, 0.15); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.35); }
     .btn-admin:hover { background: var(--warning); color: #0f172a; }
+    .btn-notif { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.35); }
+    .btn-notif:hover { background: var(--success); color: #0f172a; }
     .preview-link { background: #0f172a; padding: 10px 14px; border-radius: 10px; border: 1px dashed var(--primary); font-size: 0.88rem; color: #c4b5fd; margin-bottom: 14px; word-break: break-all; }
     .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
     .badge-anon { background: rgba(139, 92, 246, 0.2); color: #c4b5fd; }
@@ -143,18 +145,18 @@
       <p class="sub">Identitasmu 100% dirahasiakan. Jangan kirim ancaman atau ujaran kebencian.</p>
       <div class="form-group">
         <label>ID Kotak Penerima</label>
-        <input type="text" id="send-target-id" placeholder="Masukkan ID kotak tujuan" />
+        <input type="text" id="send-target-id" placeholder="Masukkan ID kotak tujuan" oninput="saveDrafts()" />
       </div>
       <div class="form-group">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
           <label style="margin:0;">Isi Pesan Rahasia</label>
           <button type="button" class="btn btn-outline btn-sm" onclick="randomIcebreaker('send-message')">Acak Pertanyaan</button>
         </div>
-        <textarea id="send-message" placeholder="Tulis pesan jujur atau pertanyaan..."></textarea>
+        <textarea id="send-message" placeholder="Tulis pesan jujur atau pertanyaan..." oninput="saveDrafts()"></textarea>
       </div>
       <div class="form-group">
         <label>Sisipkan Lagu Spotify / YouTube (Opsional)</label>
-        <input type="url" id="send-song-url" placeholder="https://open.spotify.com/track/... atau https://youtu.be/..." />
+        <input type="url" id="send-song-url" placeholder="https://open.spotify.com/track/... atau https://youtu.be/..." oninput="saveDrafts()" />
       </div>
       <div class="form-group">
         <label>Atau Unggah Audio MP3/WAV/OGG (Maks 3 MB)</label>
@@ -183,7 +185,8 @@
     <div class="card" id="inbox-list-card" style="display:none;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
         <h3 id="inbox-title" style="margin:0;">Pesan Masuk</h3>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-notif btn-sm" id="btn-notif-inbox" onclick="enableNotifications()">🔔 Aktifkan Notif HP</button>
           <button class="btn btn-outline btn-sm" onclick="loadMessages()">Refresh</button>
           <button class="btn btn-danger btn-sm" onclick="logoutInbox()">Keluar</button>
         </div>
@@ -200,6 +203,18 @@
       <div class="form-group">
         <label>Kelas</label>
         <input type="text" id="kelas-code" value="TJKT 1" readonly />
+      </div>
+      <div class="form-group">
+        <button type="button" class="btn btn-outline btn-sm" id="tab-daftar" onclick="setClassMode(true)">Daftar</button>
+        <button type="button" class="btn btn-outline btn-sm" id="tab-masuk" onclick="setClassMode(false)">Masuk</button>
+      </div>
+      <div class="form-group">
+        <label>Username (huruf kecil, angka, _)</label>
+        <input type="text" id="kelas-uname" maxlength="20" placeholder="contoh: cahyo_12" />
+      </div>
+      <div class="form-group">
+        <label>Kode Rahasia Kamu (minimal 8 karakter)</label>
+        <input type="password" id="kelas-secret" />
       </div>
       <div class="form-group">
         <label>Nama Panggilan Kamu</label>
@@ -224,6 +239,7 @@
             <p id="kelas-member-label" class="sub" style="margin:0;"></p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-notif btn-sm" id="btn-notif-kelas" onclick="enableNotifications()">🔔 Aktifkan Notif HP</button>
             <button id="btn-toggle-admin" class="btn btn-admin btn-sm" onclick="promptAdminMode()">Mode Admin</button>
             <button class="btn btn-danger btn-sm" onclick="leaveClass()">Keluar Kelas</button>
           </div>
@@ -244,7 +260,7 @@
       <div class="card">
         <div class="form-group">
           <label>Jenis Pesan</label>
-          <select id="kelas-msg-type" onchange="toggleKelasTarget()">
+          <select id="kelas-msg-type" onchange="toggleKelasTarget(); saveDrafts();">
             <option value="menfess">Menfess (Dibaca sekelas, tanpa nama pengirim)</option>
             <option value="personal">Anonim Personal (Hanya untuk satu teman)</option>
           </select>
@@ -252,17 +268,17 @@
 
         <div class="form-group">
           <label>Tujuan (Pilih dari daftar anggota di atas atau ketik manual)</label>
-          <input type="text" id="kelas-target" value="Semua Anggota" placeholder="Ketik nama teman tujuan" oninput="highlightSelectedMember()" />
+          <input type="text" id="kelas-target" value="Semua Anggota" placeholder="Ketik nama teman tujuan" oninput="highlightSelectedMember(); saveDrafts();" />
         </div>
 
         <div class="form-group">
           <label>Pesan / Menfess</label>
-          <textarea id="kelas-msg-text" placeholder="Tulis pesan atau menfess kelas..."></textarea>
+          <textarea id="kelas-msg-text" placeholder="Tulis pesan atau menfess kelas..." oninput="saveDrafts()"></textarea>
         </div>
 
         <div class="form-group">
           <label>Link Spotify / YouTube (Opsional)</label>
-          <input type="url" id="kelas-song-url" placeholder="https://open.spotify.com/track/..." />
+          <input type="url" id="kelas-song-url" placeholder="https://open.spotify.com/track/..." oninput="saveDrafts()" />
         </div>
 
         <button class="btn btn-primary" onclick="sendClassMessage()">Kirim ke Kelas</button>
@@ -299,6 +315,141 @@
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+  // --- AUTO-SAVE (DRAF & SESI) ---
+  function saveDrafts() {
+    try {
+      localStorage.setItem('sb_drafts', JSON.stringify({
+        sendTargetId: document.getElementById('send-target-id')?.value || '',
+        sendMessage: document.getElementById('send-message')?.value || '',
+        sendSongUrl: document.getElementById('send-song-url')?.value || '',
+        kelasMsgType: document.getElementById('kelas-msg-type')?.value || 'menfess',
+        kelasTarget: document.getElementById('kelas-target')?.value || 'Semua Anggota',
+        kelasMsgText: document.getElementById('kelas-msg-text')?.value || '',
+        kelasSongUrl: document.getElementById('kelas-song-url')?.value || ''
+      }));
+    } catch (e) {}
+  }
+
+  function restoreDrafts() {
+    try {
+      const raw = localStorage.getItem('sb_drafts');
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d.sendTargetId && !new URLSearchParams(window.location.search).get('to')) {
+        document.getElementById('send-target-id').value = d.sendTargetId;
+      }
+      if (d.sendMessage) document.getElementById('send-message').value = d.sendMessage;
+      if (d.sendSongUrl) document.getElementById('send-song-url').value = d.sendSongUrl;
+      if (d.kelasMsgType) document.getElementById('kelas-msg-type').value = d.kelasMsgType;
+      if (d.kelasTarget) document.getElementById('kelas-target').value = d.kelasTarget;
+      if (d.kelasMsgText) document.getElementById('kelas-msg-text').value = d.kelasMsgText;
+      if (d.kelasSongUrl) document.getElementById('kelas-song-url').value = d.kelasSongUrl;
+    } catch (e) {}
+  }
+
+  // Simpan otomatis nama panggilan
+  document.addEventListener('input', e => {
+    if (e.target.id === 'kelas-user') { try { localStorage.setItem('sb_class_name', e.target.value); } catch (err) {} }
+  });
+  try { const n = localStorage.getItem('sb_class_name'); if (n) document.getElementById('kelas-user').value = n; } catch (e) {}
+
+  // Perbarui daftar anggota otomatis
+  setInterval(() => { if (activeClass && !document.hidden) loadClassMembers(); }, 10000);
+
+  function saveClassSession() {
+    if (activeClass) {
+      localStorage.setItem('sb_class_session', JSON.stringify(activeClass));
+    } else {
+      localStorage.removeItem('sb_class_session');
+    }
+  }
+
+  // --- NOTIFIKASI HP (WEB NOTIFICATION + SUARA + SUPABASE REALTIME) ---
+  function playNotifBeep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, ctx.currentTime);
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.18);
+    } catch (e) {}
+  }
+
+  async function enableNotifications() {
+    if (!('Notification' in window)) {
+      return showToast('Browser HP ini tidak mendukung Web Notification.', true);
+    }
+    const permission = await Notification.requestPermission();
+    updateNotifButtons(permission);
+    if (permission === 'granted') {
+      playNotifBeep();
+      showToast('Notifikasi HP aktif! Pesan baru akan muncul di sini.');
+      new Notification('SecretBox TJKT 1', {
+        body: 'Notifikasi HP berhasil diaktifkan!'
+      });
+    } else {
+      showToast('Izin notifikasi ditolak.', true);
+    }
+  }
+
+  function updateNotifButtons(permission) {
+    const label = permission === 'granted' ? '✅ Notif Aktif' : '🔔 Aktifkan Notif HP';
+    const b1 = document.getElementById('btn-notif-kelas');
+    const b2 = document.getElementById('btn-notif-inbox');
+    if (b1) b1.textContent = label;
+    if (b2) b2.textContent = label;
+  }
+
+  function triggerPhoneNotification(title, body) {
+    playNotifBeep();
+    showToast(`${title}: ${body.slice(0, 40)}${body.length > 40 ? '...' : ''}`);
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body });
+      } catch (e) {}
+    }
+  }
+
+  // Subscribe Supabase Realtime untuk notifikasi pesan masuk baru
+  let realtimeChannel = null;
+  function setupRealtimeNotifications() {
+    try {
+      if (typeof WebSocket === 'undefined') return;
+      if (realtimeChannel) db.removeChannel(realtimeChannel);
+      realtimeChannel = db.channel('secretbox-realtime')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sb_class_messages' }, payload => {
+          const m = payload.new;
+          if (activeClass && m.class_code === activeClass.code) {
+            const isForMe = m.type === 'menfess' || (m.target_name || '').toLowerCase() === activeClass.user.toLowerCase() || activeClass.isAdmin;
+            if (isForMe) {
+              loadClassMessages();
+              triggerPhoneNotification(
+                m.type === 'menfess' ? `Menfess Baru • ${m.target_name}` : `Pesan Personal • ${m.target_name}`,
+                m.message || 'Pesan baru masuk'
+              );
+            }
+          }
+        })
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sb_messages' }, payload => {
+          const m = payload.new;
+          if (currentBox && m.box_id === currentBox.id) {
+            loadMessages();
+            triggerPhoneNotification(`Pesan Anonim Baru (${currentBox.name})`, m.message || 'Pesan baru masuk');
+          }
+        })
+        .subscribe((status, err) => {
+          if (err) console.warn('Realtime tidak tersedia di lingkungan pratinjau ini:', err.message);
+        });
+    } catch (err) {
+      console.warn('WebSocket diblokir di lingkungan ini (normal di Canvas, aktif di GitHub Pages):', err.message);
+    }
+  }
+
   // --- NAVIGASI & UTILITAS ---
   function switchTab(tabName) {
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
@@ -313,6 +464,12 @@
     t.style.background = isError ? 'var(--danger)' : 'var(--success)';
     t.style.display = 'block';
     setTimeout(() => t.style.display = 'none', 3200);
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
   }
 
   const badWords = ['anjing', 'babi', 'bangsat', 'tolol', 'goblok', 'bunuh'];
@@ -338,6 +495,7 @@
   ];
   function randomIcebreaker(targetId) {
     document.getElementById(targetId).value = icebreakers[Math.floor(Math.random() * icebreakers.length)];
+    saveDrafts();
   }
 
   function validateAudio(input) {
@@ -364,18 +522,18 @@
   function renderMediaEmbed(songUrl, audioUrl) {
     let html = '';
     if (songUrl) {
-      if (songUrl.includes('open.spotify.com/track/')) {
+      if (/open\.spotify\.com\/(intl-[a-z]+\/)?track\//.test(songUrl)) {
         const trackId = songUrl.split('/track/')[1].split('?')[0];
-        html += `<div class="media-box"><iframe style="border-radius:12px" src="https://open.spotify.com/embed/track/${trackId}" width="100%" height="80" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>`;
+        html += `<div class="media-box"><iframe style="border-radius:12px" src="https://open.spotify.com/embed/track/${trackId}" width="100%" height="152" frameBorder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>`;
       } else if (songUrl.includes('youtube.com/watch?v=') || songUrl.includes('youtu.be/')) {
         const vidId = songUrl.includes('youtu.be/') ? songUrl.split('youtu.be/')[1].split('?')[0] : new URLSearchParams(new URL(songUrl).search).get('v');
         if (vidId) html += `<div class="media-box"><iframe width="100%" height="180" src="https://www.youtube.com/embed/${vidId}" frameborder="0" allowfullscreen></iframe></div>`;
       } else {
-        html += `<div class="media-box"><a href="${songUrl}" target="_blank" style="color:#c4b5fd;">Buka Tautan Lagu</a></div>`;
+        html += `<div class="media-box"><a href="${escapeHtml(songUrl)}" target="_blank" style="color:#c4b5fd;">Buka Tautan Lagu</a></div>`;
       }
     }
     if (audioUrl) {
-      html += `<div class="media-box"><audio controls src="${audioUrl}" style="width:100%;"></audio></div>`;
+      html += `<div class="media-box"><audio controls src="${escapeHtml(audioUrl)}" style="width:100%;"></audio></div>`;
     }
     return html;
   }
@@ -450,6 +608,7 @@
       document.getElementById('send-message').value = '';
       document.getElementById('send-song-url').value = '';
       document.getElementById('send-audio-file').value = '';
+      saveDrafts();
       showToast('Pesan rahasia terkirim!');
     } catch (e) {
       showToast('Gagal mengirim pesan.', true);
@@ -470,6 +629,7 @@
     if (error || !data) return showToast('ID kotak atau kata sandi salah!', true);
 
     currentBox = data;
+    localStorage.setItem('sb_inbox_session', JSON.stringify({ id, pass }));
     document.getElementById('inbox-login-card').style.display = 'none';
     document.getElementById('inbox-list-card').style.display = 'block';
     document.getElementById('inbox-title').textContent = `Kotak Masuk: ${data.name}`;
@@ -477,6 +637,7 @@
   }
 
   async function loadMessages() {
+    if (!currentBox) return;
     const container = document.getElementById('messages-container');
     container.innerHTML = '<p class="sub">Memuat pesan...</p>';
 
@@ -490,7 +651,7 @@
           <span class="badge badge-anon">Pesan Anonim</span>
           <span>${new Date(m.created_at).toLocaleString('id-ID')}</span>
         </div>
-        <div class="msg-body">${m.message.replace(/</g, "&lt;")}</div>
+        <div class="msg-body">${escapeHtml(m.message)}</div>
         ${renderMediaEmbed(m.song_url, m.audio_url)}
         <div class="msg-actions">
           <button class="btn btn-primary btn-sm" onclick="downloadStoryCard('${encodeURIComponent(m.message)}')">Simpan Kartu Story</button>
@@ -517,68 +678,158 @@
 
   function logoutInbox() {
     currentBox = null;
+    localStorage.removeItem('sb_inbox_session');
     document.getElementById('inbox-login-card').style.display = 'block';
     document.getElementById('inbox-list-card').style.display = 'none';
   }
 
-  // --- 4. MODE KELAS PRIVAT (TJKT 1 + ADMIN + DAFTAR ANGGOTA) ---
+  // --- 4. MODE KELAS PRIVAT (TJKT 1 + ADMIN + DAFTAR ANGGOTA DIPERBAIKI) ---
   let activeClass = null;
   let classMembersCache = [];
 
-  async function joinClass() {
-    const user = document.getElementById('kelas-user').value.trim();
-    const pass = document.getElementById('kelas-pass').value.trim();
+  function saveLocalMembers(members) {
+    try {
+      localStorage.setItem('sb_class_members_local', JSON.stringify(members));
+    } catch (e) {}
+  }
 
-    if (!user) return showToast('Isi nama panggilan kamu!', true);
-    if (pass !== CLASS_SECRET_PASS && pass !== CLASS_ADMIN_PASS) {
-      return showToast('Kode akses kelas salah! Minta kode yang benar ke teman sekelas.', true);
+  function loadLocalMembers() {
+    try {
+      const raw = localStorage.getItem('sb_class_members_local');
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
     }
+  }
+
+  let authClient = null, classRegister = true;
+  const auth = () => (authClient || (authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { storageKey: 'sb-kelas' } }))).auth;
+
+  const auth_ = () => { auth(); return authClient; };
+
+  function setClassMode(register) {
+    classRegister = register;
+    ['kelas-user', 'kelas-pass'].forEach(id => document.getElementById(id).closest('.form-group').style.display = register ? '' : 'none');
+    document.getElementById('tab-daftar').classList.toggle('btn-outline', !register);
+    document.getElementById('tab-masuk').classList.toggle('btn-outline', register);
+    document.getElementById('btn-join-kelas').textContent = register ? 'Daftar Akun' : 'Masuk Ruang Kelas';
+  }
+  try { document.getElementById('kelas-uname').value = localStorage.getItem('sb_class_uname') || ''; } catch (e) {}
+  setClassMode(!document.getElementById('kelas-uname').value);
+
+  async function joinClass() {
+    const uname = document.getElementById('kelas-uname').value.trim().toLowerCase();
+    const secret = document.getElementById('kelas-secret').value;
+    let user = document.getElementById('kelas-user').value.trim().replace(/\s+/g, ' ');
+    const pass = classRegister ? document.getElementById('kelas-pass').value.trim() : '';
+
+    if (!/^[a-z0-9_]{3,20}$/.test(uname) || secret.length < 8) return showToast('Username 3-20 karakter dan kode rahasia minimal 8 karakter.', true);
+    if (classRegister) {
+      if (!user) return showToast('Isi nama panggilan kamu!', true);
+      if (pass !== CLASS_SECRET_PASS && pass !== CLASS_ADMIN_PASS) {
+        return showToast('Kode akses kelas salah! Minta kode yang benar ke teman sekelas.', true);
+      }
+    }
+    const email = uname + '@secretbox-app.com';
+    const res = classRegister
+      ? await auth().signUp({ email, password: secret, options: { data: { name: user } } })
+      : await auth().signInWithPassword({ email, password: secret });
+    if (res.error || !res.data.session) {
+      return showToast(classRegister ? 'Gagal daftar. Username mungkin sudah dipakai, coba Masuk.' : 'Username atau kode rahasia salah.', true);
+    }
+    user = res.data.user.user_metadata?.name || user || uname;
+    document.getElementById('kelas-secret').value = '';
+    try { localStorage.setItem('sb_class_uname', uname); } catch (e) {}
 
     const btn = document.getElementById('btn-join-kelas');
     btn.disabled = true; btn.textContent = 'Memasuki kelas...';
 
-    // Daftarkan anggota ke database Supabase jika belum terdaftar
-    try {
-      await db.from('sb_class_members').upsert(
-        [{ class_code: CLASS_NAME, member_name: user }],
-        { onConflict: 'class_code,member_name', ignoreDuplicates: true }
-      );
-    } catch (e) {}
+    // Simpan otomatis ke cache lokal agar langsung tampil
+    const localMembers = loadLocalMembers();
+    if (!localMembers.some(m => (m.member_name || '').trim().toLowerCase() === user.toLowerCase())) {
+      localMembers.push({ id: 'local_' + Date.now(), class_code: CLASS_NAME, member_name: user });
+      saveLocalMembers(localMembers);
+    }
 
-    btn.disabled = false; btn.textContent = 'Masuk Ruang Kelas';
+    // Perbaikan: Cek duplikat case-insensitive sebelum insert ke Supabase
+    let saveFailed = false;
+    try {
+      const { data: existing, error: readError } = await db.from('sb_class_members')
+        .select('id, member_name')
+        .eq('class_code', CLASS_NAME);
+      const alreadyExists = (existing || []).some(
+        m => (m.member_name || '').trim().toLowerCase() === user.toLowerCase()
+      );
+      if (!alreadyExists) {
+        const { error } = await db.from('sb_class_members').insert([{ class_code: CLASS_NAME, member_name: user }]);
+        if (error && error.code !== '23505') saveFailed = true;
+      }
+      if (readError) saveFailed = true;
+    } catch (e) { saveFailed = true; }
+
+    btn.disabled = false; setClassMode(false);
 
     const isAdmin = (pass === CLASS_ADMIN_PASS);
-    activeClass = { user, code: CLASS_NAME, isAdmin };
+    activeClass = { user, code: CLASS_NAME, isAdmin, unsaved: saveFailed };
+    saveClassSession();
 
+    enterClassRoomUI();
+    showToast(isAdmin ? `Masuk sebagai Admin Kelas ${CLASS_NAME}!` : `Selamat datang di ruang privat ${CLASS_NAME}!`);
+  }
+
+  async function enterClassRoomUI() {
     document.getElementById('kelas-join-card').style.display = 'none';
     document.getElementById('kelas-room-card').style.display = 'block';
-    document.getElementById('kelas-room-title').textContent = `Ruang Kelas: ${CLASS_NAME}`;
-    document.getElementById('kelas-member-label').textContent = `Masuk sebagai: ${user}`;
+    document.getElementById('kelas-room-title').textContent = `Ruang Kelas: ${activeClass.code}`;
+    document.getElementById('kelas-member-label').textContent = `Masuk sebagai: ${activeClass.user}`;
     document.getElementById('kelas-pass').value = '';
 
     updateAdminUI();
     await loadClassMembers();
     await loadClassMessages();
-    showToast(isAdmin ? `Masuk sebagai Admin Kelas ${CLASS_NAME}!` : `Selamat datang di ruang privat ${CLASS_NAME}!`);
   }
 
   async function loadClassMembers() {
     const listEl = document.getElementById('kelas-members-list');
     const countEl = document.getElementById('kelas-member-count');
-    listEl.innerHTML = '<span style="font-size:0.82rem; color:var(--muted);">Memuat daftar anggota...</span>';
+    if (!classMembersCache.length) listEl.innerHTML = '<span style="font-size:0.82rem; color:var(--muted);">Memuat daftar anggota...</span>';
 
-    const { data, error } = await db.from('sb_class_members')
-      .select('*')
-      .eq('class_code', CLASS_NAME)
-      .order('member_name', { ascending: true });
-
-    if (error || !data) {
-      listEl.innerHTML = '<span style="font-size:0.82rem; color:var(--danger);">Gagal memuat daftar anggota. Pastikan tabel sb_class_members sudah dibuat di Supabase.</span>';
-      return;
+    // Coba simpan ulang nama jika sebelumnya gagal tersimpan
+    if (activeClass && activeClass.unsaved) {
+      try {
+        const { error } = await db.from('sb_class_members').insert([{ class_code: CLASS_NAME, member_name: activeClass.user }]);
+        if (!error || error.code === '23505') { activeClass.unsaved = false; saveClassSession(); }
+      } catch (e) {}
     }
 
-    classMembersCache = data;
-    countEl.textContent = data.length;
+    let combined = [...loadLocalMembers()];
+    try {
+      const { data, error } = await db.from('sb_class_members')
+        .select('*')
+        .eq('class_code', CLASS_NAME)
+        .order('member_name', { ascending: true });
+
+      if (!error && Array.isArray(data)) {
+        combined = [...data];
+      }
+    } catch (e) {}
+
+    // Pastikan nama pengguna yang sedang login selalu ada di daftar
+    if (activeClass && activeClass.user) {
+      combined.push({ id: 'self_' + activeClass.user, class_code: CLASS_NAME, member_name: activeClass.user });
+    }
+
+    // Deduplikasi otomatis di sisi klien
+    const seen = new Set();
+    classMembersCache = combined.filter(m => {
+      const key = (m.member_name || '').trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).sort((a, b) => a.member_name.localeCompare(b.member_name, 'id'));
+
+    saveLocalMembers(classMembersCache);
+    countEl.textContent = classMembersCache.length;
     renderMemberChips();
   }
 
@@ -586,24 +837,40 @@
     const listEl = document.getElementById('kelas-members-list');
     const currentTarget = document.getElementById('kelas-target').value.trim().toLowerCase();
 
-    const allChip = `
-      <div class="member-chip ${currentTarget === 'semua anggota' ? 'selected' : ''}" onclick="selectClassTarget('Semua Anggota')">
-        📢 Semua Anggota
-      </div>
-    `;
+    listEl.innerHTML = '';
 
-    const memberChips = classMembersCache.map(m => {
-      const isSelected = currentTarget === m.member_name.toLowerCase();
-      const safeName = m.member_name.replace(/'/g, "\'").replace(/</g, "&lt;");
-      return `
-        <div class="member-chip ${isSelected ? 'selected' : ''}" onclick="selectClassTarget('${safeName}')">
-          <span>👤 ${m.member_name.replace(/</g, "&lt;")}</span>
-          ${activeClass && activeClass.isAdmin ? `<span class="del-member" title="Hapus anggota" onclick="event.stopPropagation(); removeClassMember('${m.id}', '${safeName}')">✕</span>` : ''}
-        </div>
-      `;
-    }).join('');
+    // Chip "Semua Anggota"
+    const allChip = document.createElement('div');
+    allChip.className = `member-chip ${currentTarget === 'semua anggota' ? 'selected' : ''}`;
+    allChip.textContent = '📢 Semua Anggota';
+    allChip.onclick = () => selectClassTarget('Semua Anggota');
+    listEl.appendChild(allChip);
 
-    listEl.innerHTML = allChip + memberChips;
+    // Chip setiap anggota menggunakan DOM API agar aman dari karakter kutip/khusus
+    classMembersCache.forEach(m => {
+      const isSelected = currentTarget === (m.member_name || '').trim().toLowerCase();
+      const chip = document.createElement('div');
+      chip.className = `member-chip ${isSelected ? 'selected' : ''}`;
+      chip.onclick = () => selectClassTarget(m.member_name);
+
+      const label = document.createElement('span');
+      label.textContent = `👤 ${m.member_name}`;
+      chip.appendChild(label);
+
+      if (activeClass && activeClass.isAdmin) {
+        const del = document.createElement('span');
+        del.className = 'del-member';
+        del.title = 'Hapus anggota';
+        del.textContent = '✕';
+        del.onclick = (e) => {
+          e.stopPropagation();
+          removeClassMember(m.id, m.member_name);
+        };
+        chip.appendChild(del);
+      }
+
+      listEl.appendChild(chip);
+    });
   }
 
   function selectClassTarget(name) {
@@ -611,6 +878,7 @@
     if (name === 'Semua Anggota') {
       document.getElementById('kelas-msg-type').value = 'menfess';
     }
+    saveDrafts();
     renderMemberChips();
   }
 
@@ -622,8 +890,20 @@
     if (!activeClass || !activeClass.isAdmin) return;
     if (!confirm(`Hapus ${memberName} dari daftar anggota TJKT 1?`)) return;
 
-    const { error } = await db.from('sb_class_members').delete().eq('id', memberId);
-    if (error) return showToast('Gagal menghapus anggota.', true);
+    const updatedLocal = loadLocalMembers().filter(
+      m => (m.member_name || '').trim().toLowerCase() !== memberName.toLowerCase()
+    );
+    saveLocalMembers(updatedLocal);
+
+    if (!String(memberId).startsWith('local_') && !String(memberId).startsWith('self_')) {
+      try {
+        const { error } = await db.from('sb_class_members').delete().eq('id', memberId);
+        if (error) throw error;
+      } catch (e) {
+        return showToast('Gagal menghapus anggota, coba lagi.', true);
+      }
+    }
+
     await loadClassMembers();
     showToast(`${memberName} dihapus dari daftar kelas.`);
   }
@@ -631,6 +911,7 @@
   function promptAdminMode() {
     if (activeClass.isAdmin) {
       activeClass.isAdmin = false;
+      saveClassSession();
       updateAdminUI();
       renderMemberChips();
       loadClassMessages();
@@ -639,6 +920,7 @@
     const inputPass = prompt('Masukkan Sandi Admin Kelas TJKT 1:');
     if (inputPass === CLASS_ADMIN_PASS) {
       activeClass.isAdmin = true;
+      saveClassSession();
       updateAdminUI();
       renderMemberChips();
       loadClassMessages();
@@ -661,7 +943,9 @@
   }
 
   function leaveClass() {
+    auth().signOut({ scope: 'local' });
     activeClass = null;
+    saveClassSession();
     document.getElementById('kelas-join-card').style.display = 'block';
     document.getElementById('kelas-room-card').style.display = 'none';
   }
@@ -684,27 +968,39 @@
     }
     if (containsBadWord(message)) return showToast('Pesan ditolak filter keamanan.', true);
 
-    const { error } = await db.from('sb_class_messages').insert([{
-      class_code: activeClass.code, type, target_name: target, message, song_url: songUrl
-    }]);
+    const { error } = await auth_().rpc('sb_send', { p_class: activeClass.code, p_type: type, p_target: target, p_message: message, p_song: songUrl });
 
-    if (error) return showToast('Gagal mengirim pesan kelas.', true);
+    if (error) return showToast('Gagal kirim: ' + error.message, true);
 
     document.getElementById('kelas-msg-text').value = '';
     document.getElementById('kelas-song-url').value = '';
+    saveDrafts();
     loadClassMessages();
     showToast('Pesan kelas berhasil dikirim!');
   }
 
-  async function deleteClassMsg(msgId) {
+  let adminSecret = '';
+  async function adminAction(fn, args, done) {
     if (!activeClass || !activeClass.isAdmin) return;
-    const { error } = await db.from('sb_class_messages').delete().eq('id', msgId);
-    if (error) return showToast('Gagal menghapus pesan.', true);
+    adminSecret = adminSecret || prompt('Sandi admin server (dari admin.sql):') || '';
+    if (!adminSecret) return;
+    const { error } = await auth_().rpc(fn, { p_pass: adminSecret, ...args });
+    if (error) { adminSecret = ''; return showToast('Gagal: ' + error.message, true); }
     loadClassMessages();
-    showToast('Pesan kelas dihapus oleh Admin.');
+    showToast(done);
+  }
+  function deleteClassMsg(msgId) {
+    if (confirm('Hapus pesan ini?')) adminAction('sb_admin_delete', { p_id: String(msgId) }, 'Pesan dihapus.');
+  }
+  function blacklistSender(msgId) {
+    if (confirm('Blokir pengirim pesan ini dan hapus pesannya?')) adminAction('sb_admin_block', { p_id: String(msgId) }, 'Pengirim diblokir.');
+  }
+  function unblockAll() {
+    if (confirm('Buka semua blokir?')) adminAction('sb_admin_unblock', {}, 'Semua blokir dibuka.');
   }
 
   async function loadClassMessages() {
+    if (!activeClass) return;
     const container = document.getElementById('kelas-messages-container');
     container.innerHTML = '<p class="sub">Memuat papan kelas...</p>';
 
@@ -713,7 +1009,7 @@
 
     if (error || !msgs) return container.innerHTML = '<p class="sub">Gagal memuat data.</p>';
 
-    const visible = msgs.filter(m => m.type === 'menfess' || m.target_name.toLowerCase() === activeClass.user.toLowerCase() || activeClass.isAdmin);
+    const visible = msgs.filter(m => m.type === 'menfess' || (m.target_name || '').toLowerCase() === activeClass.user.toLowerCase() || activeClass.isAdmin);
 
     if (!visible.length) return container.innerHTML = '<p class="sub">Belum ada menfess atau pesan masuk di kelas ini.</p>';
 
@@ -721,15 +1017,17 @@
       <div class="msg-item">
         <div class="msg-header">
           <span class="badge ${m.type === 'menfess' ? 'badge-menfess' : 'badge-anon'}">
-            ${m.type === 'menfess' ? 'Menfess • Untuk: ' + m.target_name : 'Anonim Personal • Untuk: ' + m.target_name}
+            ${m.type === 'menfess' ? 'Menfess • Untuk: ' + escapeHtml(m.target_name) : 'Anonim Personal • Untuk: ' + escapeHtml(m.target_name)}
           </span>
           <span>${new Date(m.created_at).toLocaleString('id-ID')}</span>
         </div>
-        <div class="msg-body">${m.message.replace(/</g, "&lt;")}</div>
+        <div class="msg-body">${escapeHtml(m.message)}</div>
         ${renderMediaEmbed(m.song_url, m.audio_url)}
         ${activeClass.isAdmin ? `
           <div class="msg-actions">
             <button class="btn btn-danger btn-sm" onclick="deleteClassMsg('${m.id}')">Hapus Pesan (Admin)</button>
+            <button class="btn btn-danger btn-sm" onclick="blacklistSender('${m.id}')">Blacklist Pengirim</button>
+            <button class="btn btn-outline btn-sm" onclick="unblockAll()">Buka Semua Blokir</button>
           </div>
         ` : ''}
       </div>
@@ -773,13 +1071,46 @@
     showToast('Gambar Story berhasil diunduh!');
   }
 
-  // --- AUTO-DETEKSI LINK (?to=username) ---
-  window.addEventListener('DOMContentLoaded', () => {
+  // --- AUTO-DETEKSI LINK (?to=username), AUTO-RESTORE SESI & DRAF ---
+  window.addEventListener('DOMContentLoaded', async () => {
+    restoreDrafts();
+    if ('Notification' in window) {
+      updateNotifButtons(Notification.permission);
+    }
+
     const to = new URLSearchParams(window.location.search).get('to');
     if (to) {
       switchTab('send');
       document.getElementById('send-target-id').value = to;
     }
+
+    // Auto-restore sesi Kelas TJKT 1 jika ada
+    try {
+      const savedClass = localStorage.getItem('sb_class_session');
+      const { data: sesi } = await auth().getSession();
+      if (savedClass && sesi.session) {
+        activeClass = JSON.parse(savedClass);
+        await enterClassRoomUI();
+      }
+    } catch (e) {}
+
+    // Auto-restore sesi Kotak Masuk jika ada
+    try {
+      const savedInbox = localStorage.getItem('sb_inbox_session');
+      if (savedInbox) {
+        const { id, pass } = JSON.parse(savedInbox);
+        const { data } = await db.from('sb_boxes').select('*').eq('id', id).eq('pass', pass).single();
+        if (data) {
+          currentBox = data;
+          document.getElementById('inbox-login-card').style.display = 'none';
+          document.getElementById('inbox-list-card').style.display = 'block';
+          document.getElementById('inbox-title').textContent = `Kotak Masuk: ${data.name}`;
+          loadMessages();
+        }
+      }
+    } catch (e) {}
+
+    setupRealtimeNotifications();
   });
 </script>
 </body>
