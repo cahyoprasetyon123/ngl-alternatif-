@@ -19,18 +19,42 @@ button.secondary{background:var(--panel2);border:1px solid var(--line)}button.da
 .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.hidden{display:none!important}.linkbox{background:#0d1529;border:1px dashed #6973a5;padding:12px;border-radius:10px;overflow-wrap:anywhere}
 .remember{display:flex;gap:9px;align-items:center;cursor:pointer}.remember input{width:auto;accent-color:var(--accent)}
 footer{color:#7f8aa8;font-size:12px;text-align:center;margin:28px 0}
+select,audio{width:100%;margin-top:8px}select{background:#0d1529;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:12px}
+#kMembers{max-height:190px;overflow:auto}#kMembers button{margin:6px 6px 0 0}.msg{animation:in .25s ease}.msg button{margin-right:8px}
+.msg.anon{border-left:4px solid #8b7cff}.msg.menfess{border-left:4px solid #ff8fc7}.msg.mass{border-left:4px solid #ffc857}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}button{transition:.2s}
+body.gate #nav,body.gate section:not(#gate){display:none!important}
 </style>
 </head>
 <body><main>
 <div class="brand">Secret<span>Box</span></div>
 <p class="sub">Kotak pesan anonim. Kirim pesan tanpa aplikasi tambahan.</p>
-<div class="card">
+<div class="card" id="nav">
+ <button class="secondary" id="gMenu" style="margin:0 0 10px">Menu</button>
  <div class="tabs">
   <button class="active" data-tab="create">Buat kotak</button>
   <button class="secondary" data-tab="send">Kirim pesan</button>
   <button class="secondary" data-tab="inbox">Buka kotak masuk</button>
+  <button class="secondary hidden" data-tab="kelas">Kelas</button>
  </div>
 </div>
+<section id="gate" class="card hidden">
+<details open><summary><b>Cara pakai SecretBox</b></summary>
+<ol class="notice">
+<li><b>Belum punya akun:</b> pilih Daftar, lalu buat sendiri username dan kode rahasia. Ingat keduanya.</li>
+<li><b>Sudah punya akun:</b> pilih Masuk dan isi yang tadi dibuat.</li>
+<li><b>Publik:</b> buat kotak pesan, bagikan link-nya, lalu baca pesan anonim di Kotak masuk. Kata sandi kotak dibuat terpisah.</li>
+<li><b>Kelas:</b> pertama kali, isi nama dan kode kelas (minta ke pengelola kelas). Lalu pilih teman, tulis pesan, dan Kirim.</li>
+</ol></details>
+<div id="gAuth">
+ <div class="tabs"><button id="tReg">Daftar</button> <button id="tLog" class="secondary">Masuk</button></div>
+ <label id="lUser"></label><input id="kUser" maxlength="20" placeholder="contoh: cahyo_12">
+ <label id="lPass"></label><input id="kPass" type="password" placeholder="minimal 8 karakter">
+ <button id="kReg">Buat akun</button><button id="kLogin">Masuk</button></div>
+<div id="gMode" class="hidden"><h2>Mau ke mana?</h2>
+ <button id="gPublic">Publik</button> <button id="gClass">Kelas</button> <button id="gOut" class="secondary">Keluar</button></div>
+<div id="gStatus" class="status"></div>
+</section>
 <section id="create" class="card">
  <h2>Buat kotak pesan</h2>
  <p class="notice">Penerima membuat kotaknya sendiri, lalu membagikan link dan kata sandi akses kepada orang yang dipercaya. Simpan kata sandi dengan aman.</p>
@@ -44,7 +68,7 @@ footer{color:#7f8aa8;font-size:12px;text-align:center;margin:28px 0}
 <section id="send" class="card hidden">
  <h2>Kirim pesan anonim</h2>
  <label>Link ID / nama kotak penerima</label><input id="sendSlug" placeholder="contoh: andi-123">
- <label>Pesan</label><textarea id="message" maxlength="5000" placeholder="Tulis pesan..."></textarea>
+ <label>Pesan</label><textarea id="message" maxlength="1000" placeholder="Tulis pesan..."></textarea>
  <button id="sendBtn">Kirim pesan</button><div id="sendStatus" class="status"></div>
  <p class="notice">Jangan kirim ancaman, data pribadi, atau pesan yang merugikan orang lain. Hindari membagikan informasi sensitif.</p>
 </section>
@@ -60,6 +84,25 @@ footer{color:#7f8aa8;font-size:12px;text-align:center;margin:28px 0}
  <div id="sessionBox" class="hidden"><p class="notice">Masuk sebagai <b id="whoami"></b>. Pesan baru muncul otomatis.</p><button class="secondary" id="logoutBtn">Keluar dan lupakan perangkat ini</button></div>
  <div id="inboxStatus" class="status"></div>
  <div id="messages"></div>
+</section>
+<section id="kelas" class="card hidden">
+<h2>Kelas</h2>
+<div id="kJoin" class="hidden"><p class="notice">Gabung kelas cukup sekali.</p>
+ <label>Nama</label><input id="kName" maxlength="40">
+ <label>Kode kelas</label><input id="kCode" type="password">
+ <button id="kJoinBtn">Gabung kelas</button></div>
+<div id="kApp" class="hidden">
+ <p class="notice">Masuk sebagai <b id="kMe"></b> · <b id="kUnread">0</b> belum dibaca</p>
+ <label class="remember"><input type="checkbox" id="kNotif">Notifikasi (saat web terbuka)</label>
+ <label>Cari anggota</label><input id="kSearch" placeholder="Ketik nama">
+ <div id="kMembers"></div>
+ <label>Jenis</label><select id="kKind"><option value="anon">Anonim (hanya penerima)</option><option value="menfess">Menfess (dibaca sekelas, tanpa nama pengirim)</option></select>
+ <label>Pesan</label><textarea id="kBody" maxlength="1000"></textarea>
+ <label>Musik MP3/WAV/OGG, maks 3 MB</label><input id="kFile" type="file" accept=".mp3,.wav,.ogg"><audio id="kPrev" controls class="hidden"></audio>
+ <button id="kSend">Kirim</button> <button id="kAll" class="secondary">Kirim ke Semua</button> <button id="kOut" class="secondary">Keluar</button>
+ <h2 style="margin-top:22px">Pesan masuk &amp; Menfess</h2><div id="kList"></div>
+</div>
+<div id="kStatus" class="status"></div>
 </section>
 <footer>SecretBox • Versi awal. Pesan anonim dapat disalahgunakan; gunakan fitur laporan/moderasi dan bagikan akses dengan hati-hati.</footer>
 </main>
@@ -79,7 +122,7 @@ function pesanError(e,cadangan){
  return cadangan;
 }
 function ready(){if(!CONFIG.SUPABASE_URL.startsWith("https://")||CONFIG.SUPABASE_ANON_KEY.startsWith("ISI_"))throw Error("Konfigurasi Supabase belum diisi. Ikuti README.");if(!db)db=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY)}
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>{x.classList.toggle("active",x===b);x.classList.toggle("secondary",x!==b)});["create","send","inbox"].forEach(t=>$(t).classList.toggle("hidden",t!==b.dataset.tab))});
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>{x.classList.toggle("active",x===b);x.classList.toggle("secondary",x!==b)});["create","send","inbox","kelas"].forEach(t=>$(t).classList.toggle("hidden",t!==b.dataset.tab))});
 $("createBtn").onclick=async()=>{
  try{ready();const owner=$("owner").value.trim(),slug=$("slug").value.trim().toLowerCase(),pass=$("newpass").value;
  if(!owner||! /^[a-z0-9-]{3,30}$/.test(slug)||pass.length<8)throw Error("Isi nama, link ID 3–30 karakter (huruf kecil/angka/-), dan kata sandi minimal 8 karakter.");
@@ -186,4 +229,92 @@ if(saved){
  if(!params.get("to"))document.querySelector('[data-tab="inbox"]').click();
  login(saved.slug,saved.pass,true);
 }
+</script>
+<script>
+(()=>{
+let c,me,members=[],pick=null,seen=null,timer,busy=false;
+const client=()=>c||(c=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY,{auth:{storageKey:"sb-kelas"}}));
+const ok=r=>{if(r.error)throw r.error;return r.data};
+const fail=(e,t)=>status(me?"kStatus":"gStatus",pesanError(e,t),true);
+const el=(tag,text,cls)=>{const x=document.createElement(tag);x.textContent=text||"";if(cls)x.className=cls;return x};
+const pref=v=>{try{if(v!==undefined)localStorage.setItem("sb-notif",v?"1":"");return !!localStorage.getItem("sb-notif")}catch{return false}};
+async function auth(reg){
+ try{const u=$("kUser").value.trim().toLowerCase(),password=$("kPass").value,email=u+"@secretbox-app.com";
+ if(!/^[a-z0-9_]{3,20}$/.test(u)||password.length<8)throw Error("Isi username dan kode rahasia dengan benar.");
+ const r=reg?await client().auth.signUp({email,password,}):await client().auth.signInWithPassword({email,password});
+ if(r.error)throw r.error;$("kPass").value="";await start();
+ }catch(e){fail(e,reg?"Gagal daftar. Username mungkin sudah dipakai.":"Username atau kode rahasia salah.")}
+}
+const show=(id,on)=>$(id).classList.toggle("hidden",!on);
+const menu=on=>{document.body.classList.toggle("gate",on);show("gate",on)};
+const go=tab=>{menu(false);document.querySelector('[data-tab="'+tab+'"]').click()};
+async function start(){
+ const {data}=await client().auth.getSession();if(!data.session)return;
+ show("gAuth",false);show("gMode",true);status("gStatus","");await loadClass(data.session.user.id);
+}
+async function loadClass(uid){
+ members=ok(await c.from("profiles").select("*").order("name"));me=members.find(m=>m.id===uid);
+ show("kJoin",!me);show("kApp",!!me);if(!me)return;
+ $("kMe").textContent=me.name+" (@"+me.username+")";
+ $("kNotif").checked=pref()&&window.Notification?.permission==="granted";status("kStatus","");seen=null;drawMembers();await load();
+ clearInterval(timer);timer=setInterval(load,8000);
+}
+const mode=reg=>{show("kReg",reg);show("kLogin",!reg);$("tReg").classList.toggle("secondary",!reg);$("tLog").classList.toggle("secondary",reg);
+ $("lUser").textContent=reg?"Buat username (huruf kecil, angka, _)":"Username Anda";$("lPass").textContent=reg?"Buat kode rahasia":"Kode rahasia Anda";status("gStatus","")};
+$("tReg").onclick=()=>mode(true);$("tLog").onclick=()=>mode(false);mode(true);
+$("gPublic").onclick=()=>go("create");$("gClass").onclick=()=>go("kelas");$("gMenu").onclick=()=>menu(true);
+$("gOut").onclick=()=>$("kOut").click();
+$("kJoinBtn").onclick=async()=>{
+ try{const name=$("kName").value.trim();if(!name)throw Error("Nama tidak boleh kosong.");
+ ok(await client().rpc("join_class",{p_code:$("kCode").value,p_name:name}));$("kCode").value="";
+ await loadClass((await c.auth.getSession()).data.session.user.id);
+ }catch(e){status("kStatus",pesanError(e,"Gagal gabung kelas."),true)}
+};
+if(!new URLSearchParams(location.search).get("to"))menu(true);
+function drawMembers(){
+ const q=$("kSearch").value.toLowerCase();
+ $("kMembers").replaceChildren(...members.filter(m=>m.name.toLowerCase().includes(q)).map(m=>{const b=el("button",m.name+" @"+m.username,m.id===pick?"":"secondary");b.onclick=()=>{pick=m.id;drawMembers()};return b}));
+}
+async function load(){
+ if(busy)return;busy=true;
+ try{
+ members=ok(await c.from("profiles").select("*").order("name"));drawMembers();
+ const msgs=ok(await c.from("messages").select("*").order("id",{ascending:false}).limit(50));
+ const read=new Set(ok(await c.from("reads").select("message_id").in("message_id",msgs.map(m=>m.id))).map(r=>r.message_id));
+ const unread=msgs.filter(m=>(m.to_id===me.id||!m.to_id)&&!read.has(m.id));
+ $("kUnread").textContent=unread.length;document.title=(unread.length?"("+unread.length+") ":"")+"SecretBox";
+ if(seen&&$("kNotif").checked&&unread.some(m=>!seen.has(m.id))){try{new Notification("SecretBox",{body:"Ada pesan baru"})}catch{}}
+ const first=!seen;seen=seen||new Set();const added=msgs.filter(m=>!seen.has(m.id));msgs.forEach(m=>seen.add(m.id));
+ if(first)$("kList").replaceChildren();
+ for(const m of first?added:added.reverse()){
+  const type=!m.to_id?"mass":m.kind,to=members.find(x=>x.id===m.to_id);
+  const box=el("div","","msg "+type);box.append(el("small",{mass:"Pesan massal",anon:"Anonim",menfess:"Menfess"}[type]+" → "+(m.to_id?to?.name||"?":"Semua")+" · "+new Date(m.created_at).toLocaleString("id-ID")),el("p",m.body));
+  if(m.audio_path){const b=el("button","Putar musik","secondary");b.onclick=async()=>{try{const a=el("audio");a.controls=a.autoplay=true;a.src=ok(await c.storage.from("music").createSignedUrl(m.audio_path,3600)).signedUrl;b.replaceWith(a)}catch(e){fail(e,"Musik gagal diputar.")}};box.append(b)}
+  if(unread.some(u=>u.id===m.id)){const b=el("button","Tandai dibaca");b.onclick=async()=>{try{ok(await c.from("reads").upsert({message_id:m.id}));b.remove();load()}catch(e){fail(e,"Gagal menandai.")}};box.append(b)}
+  if(m.to_id===me.id){const b=el("button","Hapus","danger");b.onclick=async()=>{try{ok(await c.from("messages").delete().eq("id",m.id));box.remove()}catch(e){fail(e,"Gagal menghapus.")}};box.append(b)}
+  first?$("kList").append(box):$("kList").prepend(box);
+ }
+ }catch(e){fail(e,"Gagal memuat pesan.")}finally{busy=false}
+}
+async function send(all){
+ const f=$("kFile").files[0],body=$("kBody").value.trim();
+ if(!all&&!pick)return status("kStatus","Pilih penerima dulu.",true);
+ if(!body&&!f)return status("kStatus","Pesan masih kosong.",true);
+ if(all&&!confirm("Kirim pesan ini ke SEMUA anggota kelas?"))return;
+ $("kSend").disabled=$("kAll").disabled=true;
+ try{let path=null;
+ if(f){const ext=f.name.split(".").pop().toLowerCase(),type={mp3:"audio/mpeg",wav:"audio/wav",ogg:"audio/ogg"}[ext];
+  if(!type||f.size>3145728)throw Error("File musik tidak sesuai (MP3/WAV/OGG, maksimal 3 MB).");
+  path=crypto.randomUUID()+"."+ext;ok(await c.storage.from("music").upload(path,f,{contentType:type}))}
+ ok(await c.rpc("send_msg",{p_to:all?null:pick,p_kind:$("kKind").value,p_body:body,p_path:path}));
+ $("kBody").value=$("kFile").value="";$("kPrev").classList.add("hidden");status("kStatus","Pesan terkirim.");load();
+ }catch(e){fail(e,"Gagal mengirim.")}finally{$("kSend").disabled=$("kAll").disabled=false}
+}
+$("kLogin").onclick=()=>auth(false);$("kReg").onclick=()=>auth(true);
+$("kSend").onclick=()=>send(false);$("kAll").onclick=()=>send(true);$("kSearch").oninput=drawMembers;
+$("kFile").onchange=()=>{const f=$("kFile").files[0];$("kPrev").classList.toggle("hidden",!f);if(f)$("kPrev").src=URL.createObjectURL(f)};
+$("kNotif").onchange=async e=>{let on=e.target.checked;if(on)on=!!window.Notification&&await Notification.requestPermission()==="granted";e.target.checked=pref(on)&&on};
+$("kOut").onclick=async()=>{clearInterval(timer);await c.auth.signOut({scope:"local"});location.reload()};
+start().catch(e=>fail(e,"Gagal membuka sesi kelas."));
+})();
 </script></body></html>
